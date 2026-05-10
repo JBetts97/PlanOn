@@ -1,0 +1,145 @@
+generator client {
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events      Event[]       @relation("EventCreator")
+  votes       Vote[]        @relation("VoteVoter")
+  sentInvitations Attendee[] @relation("InvitedBy")
+  attendees   Attendee[]    @relation("AttendeeUser")
+
+  @@map("users")
+}
+
+model Attendee {
+  id        String   @id @default(cuid())
+  email     String
+  eventId   String
+  status    AttendeeStatus @default(PENDING)
+  invitedAt DateTime @default(now())
+  invitedById String?
+  token       String?
+  userId      String?
+
+  event     Event @relation(fields: [eventId], references: [id])
+  invitedBy User? @relation("InvitedBy", fields: [invitedById], references: [id])
+  user      User?  @relation("AttendeeUser", fields: [userId], references: [id])
+
+  @@unique([eventId, email])
+  @@map("attendees")
+}
+
+model Event {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  dateType     DateType @default(FLEXIBLE) 
+  startDate    DateTime?
+  endDate      DateTime?
+  maxAttendees Int      @default(100)
+  status       EventStatus @default(UNCONFIRMED)
+  isActive     Boolean  @default(true)
+  creatorId    String
+
+  creator        User           @relation("EventCreator", fields: [creatorId], references: [id])
+  attendees      Attendee[]
+  dateOptions    DateOption[]
+  accommodations Accommodation[]
+  activities     Activity[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("events")
+}
+
+enum AttendeeStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum EventStatus {
+  UNCONFIRMED
+  CONFIRMED
+}
+
+enum DateType {
+  FIXED
+  FLEXIBLE
+}
+
+enum VoteType {
+  DATE
+  ACCOMMODATION
+  ACTIVITY
+}
+
+model Vote {
+  id        String    @id @default(cuid())
+  userId    String
+  voterEmail String
+  eventId   String
+  voteType  VoteType
+  optionId  String
+
+  voter User   @relation("VoteVoter", fields: [userId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, voteType, optionId])
+  @@map("votes")
+}
+
+model DateOption {
+  id           String    @id @default(cuid())
+  proposedFrom DateTime
+  proposedTo   DateTime?
+  title        String?
+  selected     Boolean   @default(false)
+  eventId      String
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@map("date_options")
+}
+
+model Accommodation {
+  id        String   @id @default(cuid())
+  hotelName String
+  address   String?
+  price     Decimal
+  amenities String?
+  selected  Boolean  @default(false)
+  eventId   String
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@map("accommodations")
+}
+
+model Activity {
+  id       String   @id @default(cuid())
+  title    String
+  time     DateTime
+  location String?
+  eventId  String
+
+  event Event @relation(fields: [eventId], references: [id])
+
+  @@map("activities")
+}

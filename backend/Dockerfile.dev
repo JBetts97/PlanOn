@@ -1,0 +1,10 @@
+FROM node:20-bookworm
+WORKDIR /app
+EXPOSE 3000
+ENV NODE_TLS_REJECT_UNAUTHORIZED=0
+COPY package*.json ./
+RUN npm install
+COPY prisma ./prisma/
+RUN npx prisma generate
+COPY . .
+CMD ["npm", "run", "dev"]
