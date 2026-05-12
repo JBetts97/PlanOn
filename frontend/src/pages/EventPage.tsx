@@ -109,6 +109,27 @@ export default function EventPage() {
     return result?._count || 0;
   };
 
+  const getPendingVoters = (voteType: string) => {
+    if (!event) return [];
+    const votedUserIds = new Set(
+      (voteResults?.voterVotes || [])
+        .filter((v: any) => v.voteType === voteType)
+        .map((v: any) => v.userId)
+    );
+    const allVoters: { id: string; name: string | null; email: string }[] = [];
+    if (voteResults?.eventCreator) {
+      allVoters.push(voteResults.eventCreator);
+    }
+    (event.attendees || []).forEach((a: any) => {
+      if (a.user?.id) {
+        allVoters.push({ id: a.user.id, name: a.user.name, email: a.email });
+      } else {
+        allVoters.push({ id: a.email, name: null, email: a.email });
+      }
+    });
+    return allVoters.filter((v) => !votedUserIds.has(v.id));
+  };
+
   const handleAddDateOption = async () => {
     if (!id || !newDateFrom) return;
     try {
@@ -223,68 +244,65 @@ export default function EventPage() {
     <Layout>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-md p-6 mb-8">
-          <div className="flex justify-between items-start mb-4">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{event.title}</h1>
-              {event.description && <p className="text-gray-600 dark:text-gray-400 mb-4">{event.description}</p>}
+          <div className="flex justify-between items-stretch mb-4">
+            <div className="flex flex-col justify-between">
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">{event.title}</h1>
+                {event.description && <p className="text-gray-600 dark:text-gray-400 mb-4">{event.description}</p>}
+              </div>
+              <div className="flex items-center space-x-2 text-sm text-gray-500 dark:text-gray-400">
+                <span>{new Date(event.startDate).toLocaleDateString()}</span>
+                {event.endDate && (
+                  <>
+                    <span>-</span>
+                    <span>{new Date(event.endDate).toLocaleDateString()}</span>
+                  </>
+                )}
+              </div>
+              <div className="flex gap-4 text-sm text-gray-500 dark:text-gray-400 mt-2">
+                <span>Created by {event.creator?.name || event.creator?.email?.split("@")[0] || "Unknown"}</span>
+              </div>
+              <div className="flex items-center gap-4 mt-4">
+                {isOwner && event.status === "UNCONFIRMED" && (
+                  <button
+                    onClick={handleConfirmEvent}
+                    className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
+                  >
+                    Confirm Event
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  event.status === "CONFIRMED"
-                    ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
-                    : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
-                }`}
-              >
-                {event.status === "CONFIRMED" ? "Confirmed" : "Unconfirmed"}
-              </span>
-              <span
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  event.dateType === "FIXED"
-                    ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
-                    : "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
-                }`}
-              >
-                {event.dateType === "FIXED" ? "Fixed Date" : "Flexible Date"}
-              </span>
-              {event.attendees && event.attendees.length > 0 && !(event.dateOptions || []).find((opt: any) => opt.selected) && (() => {
-                    const votedEmails = (userVotes || []).map((v: any) => v.voterEmail).filter(Boolean);
-                    const pendingAttendees = event.attendees.filter((a: any) => !votedEmails.includes(a.email));
-                    if (pendingAttendees.length === 0) return null;
-                    return (
-                      <div className="text-sm text-gray-500 dark:text-gray-400">
-                        Waiting for votes from:{" "}
-                        {pendingAttendees
-                          .slice(0, 3)
-                          .map((a: any) => a.user?.name || a.email.split("@")[0])
-                          .join(", ")}
-                        {pendingAttendees.length > 3 && ` and ${pendingAttendees.length - 3} more`}
-                      </div>
-                    );
-                  })()}
+            <div className="flex flex-col justify-between items-end">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`px-3 py-1 rounded-full text-sm font-medium ${
+                    event.status === "CONFIRMED"
+                      ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                      : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                  }`}
+                >
+                  {event.status === "CONFIRMED" ? "Confirmed" : "Unconfirmed"}
+                </span>
+                <span
+                  className={`px-3 py-1 rounded-full text-sm font-medium ${
+                    event.dateType === "FIXED"
+                      ? "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                      : "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200"
+                  }`}
+                >
+                  {event.dateType === "FIXED" ? "Fixed Date" : "Flexible Date"}
+                </span>
+              </div>
+              {isOwner && (
+                <button
+                  onClick={handleDeleteEvent}
+                  className="text-red-600 hover:text-red-800 text-sm font-medium"
+                >
+                  Delete Event
+                </button>
+              )}
             </div>
-          </div>
-          <div className="flex gap-4 text-sm text-gray-500 dark:text-gray-400">
-            <span>{new Date(event.startDate).toLocaleDateString()}</span>
-            {event.endDate && <span>- {new Date(event.endDate).toLocaleDateString()}</span>}
-          </div>
-          <div className="flex items-center gap-4 mt-4">
-            {isOwner && event.status === "UNCONFIRMED" && (
-              <button
-                onClick={handleConfirmEvent}
-                className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700"
-              >
-                Confirm Event
-              </button>
-            )}
-            {isOwner && (
-              <button
-                onClick={handleDeleteEvent}
-                className="text-red-600 hover:text-red-800 font-medium"
-              >
-                Delete Event
-              </button>
-            )}
           </div>
         </div>
 
@@ -310,7 +328,7 @@ export default function EventPage() {
                 onClick={() => setShowAddForm(!showAddForm)}
                 className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700"
               >
-                {showAddForm ? "Cancel" : `Add ${activeTab.slice(0, -1)}`}
+                {showAddForm ? "Cancel" : activeTab === "accommodations" ? "Add Accommodation" : activeTab === "activities" ? "Add Activity" : `Add ${activeTab.slice(0, -1)}`}
               </button>
             )}
           </div>
@@ -454,6 +472,18 @@ export default function EventPage() {
                               <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                                 {getVoteCount(option.id, "DATE")} votes
                               </div>
+                              {(() => {
+                                const pending = getPendingVoters("DATE");
+                                if (pending.length > 0) {
+                                  const names = pending.map(p => p.name || p.email?.split("@")[0] || p.id).join(", ");
+                                  return (
+                                    <div className="text-sm text-yellow-600 dark:text-yellow-400 mt-1">
+                                      Waiting for {pending.length} {pending.length === 1 ? "person" : "people"}: {names}
+                                    </div>
+                                  );
+                                }
+                                return null;
+                              })()}
                             </div>
                             <div className="flex items-center gap-2">
                               {isAuthenticated && (
@@ -506,6 +536,18 @@ export default function EventPage() {
                           <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                             {getVoteCount(acc.id, "ACCOMMODATION")} votes
                           </div>
+                          {(() => {
+                            const pending = getPendingVoters("ACCOMMODATION");
+                            if (pending.length > 0) {
+                              const names = pending.map(p => p.name || p.email?.split("@")[0] || p.id).join(", ");
+                              return (
+                                <div className="text-sm text-yellow-600 dark:text-yellow-400 mt-1">
+                                  Waiting for {pending.length} {pending.length === 1 ? "person" : "people"}: {names}
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                         <div className="flex items-center gap-4">
                           <span className="font-semibold dark:text-white">${acc.price}</span>
@@ -557,6 +599,18 @@ export default function EventPage() {
                           <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                             {getVoteCount(activity.id, "ACTIVITY")} votes
                           </div>
+                          {(() => {
+                            const pending = getPendingVoters("ACTIVITY");
+                            if (pending.length > 0) {
+                              const names = pending.map(p => p.name || p.email?.split("@")[0] || p.id).join(", ");
+                              return (
+                                <div className="text-sm text-yellow-600 dark:text-yellow-400 mt-1">
+                                  Waiting for {pending.length} {pending.length === 1 ? "person" : "people"}: {names}
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                         <div className="flex items-center gap-4">
                           <span className="text-sm text-gray-500 dark:text-gray-400">

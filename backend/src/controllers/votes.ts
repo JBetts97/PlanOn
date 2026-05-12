@@ -121,28 +121,67 @@ export const getVotingResults = async (req: Request, res: Response) => {
       orderBy: { _count: { optionId: "desc" } },
     });
 
-    // Get all attendees for this event
+    const voterVotes = await prisma.vote.findMany({
+      where: { eventId },
+      select: {
+        userId: true,
+        voteType: true,
+        optionId: true,
+        voterEmail: true,
+        voter: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+      select: {
+        creatorId: true,
+        creator: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
+      },
+    });
+
     const attendees = await prisma.attendee.findMany({
       where: {
         eventId,
         status: "ACCEPTED",
       },
       select: {
+        id: true,
         email: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
       },
     });
 
-    // Get the date options for the event
     const dateOptions = await prisma.dateOption.findMany({
       where: { eventId },
     });
 
     res.json({
       votes,
+      voterVotes,
       attendees,
-      totalAttendees: attendees.length,
+      totalAttendees: attendees.length + 1,
+      eventCreator: event?.creator,
       dateOptions,
-      isEventConfirmed: ((await prisma.event.findUnique({ where: { id: eventId } }))?.status) === "CONFIRMED",
+      isEventConfirmed: event?.creatorId ? ((await prisma.event.findUnique({ where: { id: eventId } }))?.status) === "CONFIRMED" : false,
     });
   } catch (error) {
     res.status(500).json({ error: "Failed to fetch voting results" });
